@@ -1,5 +1,11 @@
 #include <iostream>
+#include "application.hpp"
 
 int main(int, char**){
-    std::cout << "Hello, from particles!\n";
+    App app;
+
+    if (app.init()) {
+        app.run();    
+    }
+
 }
