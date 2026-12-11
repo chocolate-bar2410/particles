@@ -8,12 +8,26 @@
 #else
 import vulkan_hpp;
 #endif
+#define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+
+#include "glfw_guard.hpp"
 
 #include <iostream>
 #include <cstdlib>
 
 class Renderer{
+    private:
+    GlfwGuard glfwGuard;
+    GLFWwindow *window = nullptr;
+
+    vk::raii::Context vulkanContext;
+    vk::raii::Instance vulkanInstance = nullptr;
+
+    vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
+
+    void setupDebugMessager();
+
     public:
     bool init();
     void run();
