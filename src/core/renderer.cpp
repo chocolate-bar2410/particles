@@ -1,5 +1,4 @@
 #include "renderer.hpp"
-#include <iostream>
 
 bool Renderer::init(){
     std::cout << "Renderer initalised\n";
@@ -9,4 +8,8 @@ bool Renderer::init(){
 
 void Renderer::run(){
     std::cout << "Renderer running\n";
+}
+
+void Renderer::cleanup(){
+    std::cout << "Renderer finished\n";
 }

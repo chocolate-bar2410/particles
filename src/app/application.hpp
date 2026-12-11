@@ -9,4 +9,5 @@ class App {
     public:
     bool init();
     void run();
+    ~App();
 };

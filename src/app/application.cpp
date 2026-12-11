@@ -15,3 +15,8 @@ void App::run(){
     std::cout << "app running\n";
     renderer.run();
 }
+
+App::~App(){
+    std::cout << "app finished\n";
+    renderer.cleanup();
+}
