@@ -163,6 +163,50 @@ bool Renderer::init(){
 
     physicalDevice = *deviceIterator;
 
+    std::vector<vk::QueueFamilyProperties> queueFamilyProperties = physicalDevice.getQueueFamilyProperties();
+    auto graphicsQueueFamilyProperty = std::ranges::find_if(queueFamilyProperties, [](auto const &qfp) { 
+        return (qfp.queueFlags & vk::QueueFlagBits::eGraphics) != static_cast<vk::QueueFlags>(0); 
+    });
+
+    auto graphicsIndex = static_cast<uint32_t>(std::distance(queueFamilyProperties.begin(), graphicsQueueFamilyProperty));
+    vk::DeviceQueueCreateInfo deviceQueueCreateInfo { 
+        .queueFamilyIndex = graphicsIndex 
+    };
+
+    float queuePriority = 0.0f;
+    vk::DeviceQueueCreateInfo queueCreateInfo {
+        .queueFamilyIndex = graphicsIndex,
+        .queueCount = 1,
+        .pQueuePriorities = &queuePriority
+    };
+
+    vk::StructureChain<
+    vk::PhysicalDeviceFeatures2,
+    vk::PhysicalDeviceVulkan11Features,
+    vk::PhysicalDeviceVulkan13Features,
+    vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT
+    > featureChain = {
+        {},
+        {.shaderDrawParameters = true},
+        {.dynamicRendering = true},
+        {.extendedDynamicState = true}
+    };
+
+    std::vector<const char*> requiredDeviceExtensions = {
+        vk::KHRSwapchainExtensionName
+    };
+
+    vk::DeviceCreateInfo deviceCreateInfo {
+        .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
+        .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &queueCreateInfo,
+        .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
+        .ppEnabledExtensionNames = requiredDeviceExtensions.data()
+    };
+
+    logicalDevice = vk::raii::Device(physicalDevice,deviceCreateInfo);
+    graphicsQueue = vk::raii::Queue(logicalDevice,graphicsIndex, 0);
+
     std::cout << "Renderer initalised\n";
 
     return true;
