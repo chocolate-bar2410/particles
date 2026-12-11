@@ -12,6 +12,9 @@ set(LIB_DIR ${SRC_DIR}/lib)
 add_executable(particles 
     ${APP_DIR}/main.cpp 
     ${APP_DIR}/application.cpp 
+
+    ${CORE_DIR}/renderer.cpp 
+    
     ${LIB_DIR}/volk/volk.c
 )
 
