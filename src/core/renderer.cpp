@@ -19,8 +19,8 @@ std::vector<char const*> setupLayers(vk::raii::Context &vulkanContext,bool *succ
         requiredLayers.assign(validationLayers.begin(),validationLayers.end());
     }
 
-    auto layerProperties = vulkanContext.enumerateInstanceLayerProperties();
-    auto unsupportedLayerIterator = std::ranges::find_if(requiredLayers,
+        auto layerProperties = vulkanContext.enumerateInstanceLayerProperties();
+        auto unsupportedLayerIterator = std::ranges::find_if(requiredLayers,
         [&layerProperties](auto const &requiredLayer) {
             return std::ranges::none_of(layerProperties,
             [requiredLayer](auto const &layerProperty) {
@@ -40,14 +40,14 @@ std::vector<char const*> setupLayers(vk::raii::Context &vulkanContext,bool *succ
 
 std::vector<char const*> setupExtensions(vk::raii::Context &vulkanContext,bool *success){
     uint32_t glfwExtensionCount = 0;
-    auto glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
+        auto glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
 
     std::vector requiredExtensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
     if (enableValidationLayers) {
         requiredExtensions.push_back(vk::EXTDebugUtilsExtensionName);
     }
 
-    auto extensionProperties = vulkanContext.enumerateInstanceExtensionProperties();
+        auto extensionProperties = vulkanContext.enumerateInstanceExtensionProperties();
     	auto unsupportedPropertyIt = std::ranges::find_if(requiredExtensions,
             [&extensionProperties](auto const &requiredExtension) {
                 return std::ranges::none_of(extensionProperties,
@@ -66,6 +66,45 @@ std::vector<char const*> setupExtensions(vk::raii::Context &vulkanContext,bool *
     return requiredExtensions;
 }
 
+std::vector<const char*> requiredDeviceExtension = {vk::KHRSwapchainExtensionName};
+
+bool isDeviceSuitable(vk::raii::PhysicalDevice const & physicalDevice){
+    // Check if the physicalDevice supports the Vulkan 1.3 API version
+    bool supportsVulkan1_3 = physicalDevice.getProperties().apiVersion >= vk::ApiVersion13;
+
+    // Check if any of the queue families support graphics operations
+    auto queueFamilies = physicalDevice.getQueueFamilyProperties();
+    bool supportsGraphics = std::ranges::any_of(queueFamilies, [](auto const & qfp) { 
+        return !!(qfp.queueFlags & vk::QueueFlagBits::eGraphics); 
+    });
+
+    // Check if all required physicalDevice extensions are available
+    auto availableDeviceExtensions = physicalDevice.enumerateDeviceExtensionProperties();
+    bool supportsAllRequiredExtensions =
+    std::ranges::all_of(requiredDeviceExtension, 
+        [&availableDeviceExtensions](auto const & requiredDeviceExtension) {
+        return std::ranges::any_of(availableDeviceExtensions,
+            [requiredDeviceExtension](auto const & availableDeviceExtension){ 
+                return strcmp(availableDeviceExtension.extensionName, requiredDeviceExtension) == 0;
+            });
+        });
+
+    // Check if the physicalDevice supports the required features (shader draw parameters, dynamic rendering and extended dynamic state)
+    auto features = physicalDevice.template getFeatures2<
+    vk::PhysicalDeviceFeatures2,
+    vk::PhysicalDeviceVulkan11Features,
+    vk::PhysicalDeviceVulkan13Features,
+    vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
+
+    bool supportsRequiredFeatures = features.template get<vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters 
+                                && features.template get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering 
+                                && features.template get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState;
+
+    // Return true if the physicalDevice meets all the criteria
+  return supportsVulkan1_3 && supportsGraphics && supportsAllRequiredExtensions && supportsRequiredFeatures;
+}
+
+
 bool Renderer::init(){
 
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
@@ -81,6 +120,8 @@ bool Renderer::init(){
         .apiVersion = vk::ApiVersion14
     };
 
+    // setup extensions and validation layers
+    
     bool layersSuccessful;
     std::vector<char const*> requiredLayers = setupLayers(vulkanContext,&layersSuccessful);
 
@@ -91,6 +132,7 @@ bool Renderer::init(){
 
     if (extensionsSuccessful == false) return false;
 
+    // setup instance
 
     vk::InstanceCreateInfo createInfo {
         .pApplicationInfo = &appInfo,
@@ -101,6 +143,25 @@ bool Renderer::init(){
     };
 
     vulkanInstance = vk::raii::Instance(vulkanContext,createInfo);
+
+    // setup devices
+
+    auto physicalDevices = vulkanInstance.enumeratePhysicalDevices();
+    if (physicalDevices.empty()) {
+        std::cerr << "Failed to find GPUs with vulkan support\n";
+        return false;
+    }
+
+    auto const deviceIterator = std::ranges::find_if(physicalDevices, [&](auto const & physicalDevice) { 
+        return isDeviceSuitable(physicalDevice); 
+    });
+
+    if(deviceIterator == physicalDevices.end()) {
+        std::cerr << "Failed to find a suitable GPU\n";
+        return false;
+    }
+
+    physicalDevice = *deviceIterator;
 
     std::cout << "Renderer initalised\n";
 
@@ -129,7 +190,7 @@ void Renderer::setupDebugMessager(){
         vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
         vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance |
         vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation
-    );
+);
 
     vk::DebugUtilsMessengerCreateInfoEXT messengerCreateInfo{
         .messageSeverity = severityFlags,

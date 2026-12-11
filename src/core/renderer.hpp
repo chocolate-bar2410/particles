@@ -26,6 +26,10 @@ class Renderer{
 
     vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
 
+    vk::raii::PhysicalDevice physicalDevice = nullptr;
+    vk::raii::Device logicalDevice = nullptr;
+
+
     void setupDebugMessager();
 
     public:
